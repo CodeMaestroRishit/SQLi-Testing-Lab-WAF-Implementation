@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SQLi Evaluation Lab</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0d0f12;
+            --panel-bg: #151a21;
+            --border-color: #2a3241;
+            --text-main: #e2e8f0;
+            --text-muted: #94a3b8;
+            --accent: #3b82f6;
+            --accent-hover: #2563eb;
+            --success: #10b981;
+            --danger: #ef4444;
+            --danger-hover: #dc2626;
+            --warning: #f59e0b;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 3rem;
+        }
+
+        h1 {
+            font-weight: 600;
+            font-size: 2.5rem;
+            margin-bottom: 0.5rem;
+            letter-spacing: -0.025em;
+        }
+
+        p.subtitle {
+            color: var(--text-muted);
+            font-weight: 300;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            width: 100%;
+            max-width: 1200px;
+        }
+
+        .panel {
+            background-color: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 2rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .panel:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 15px 25px -5px rgba(0, 0, 0, 0.6);
+        }
+
+        .panel h2 {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 1.5rem;
+            margin-top: 0;
+            margin-bottom: 1.5rem;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 1rem;
+        }
+
+        .badge-vuln { color: var(--danger); }
+        .badge-sec { color: var(--success); }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            color: var(--text-muted);
+            font-size: 0.875rem;
+            font-weight: 600;
+        }
+
+        input {
+            width: 100%;
+            background-color: var(--bg-color);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 0.75rem 1rem;
+            border-radius: 6px;
+            box-sizing: border-box;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.9rem;
+            transition: border-color 0.2s;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        button {
+            width: 100%;
+            padding: 0.75rem;
+            border: none;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            color: white;
+        }
+
+        .btn-vuln {
+            background-color: var(--danger);
+        }
+
+        .btn-vuln:hover {
+            background-color: var(--danger-hover);
+        }
+
+        .btn-sec {
+            background-color: var(--accent);
+        }
+
+        .btn-sec:hover {
+            background-color: var(--accent-hover);
+        }
+
+        .results {
+            grid-column: span 2;
+            background-color: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 2rem;
+            margin-top: 2rem;
+            width: 100%;
+            max-width: 1200px;
+        }
+
+        .results h3 {
+            margin-top: 0;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            font-size: 0.875rem;
+            letter-spacing: 0.05em;
+        }
+
+        .status {
+            padding: 1rem;
+            border-radius: 6px;
+            font-weight: 600;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+        }
+
+        .status.success {
+            background-color: rgba(16, 185, 129, 0.1);
+            color: var(--success);
+            border: 1px solid rgba(16, 185, 129, 0.2);
+        }
+
+        .status.error {
+            background-color: rgba(239, 68, 68, 0.1);
+            color: var(--danger);
+            border: 1px solid rgba(239, 68, 68, 0.2);
+        }
+
+        .query-box {
+            background-color: #000;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 1.5rem;
+            overflow-x: auto;
+        }
+
+        .query-box pre {
+            margin: 0;
+            color: #a5b4fc;
+            font-family: 'Fira Code', monospace;
+            font-size: 1rem;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+
+        .explanation {
+            margin-top: 1rem;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            line-height: 1.5;
+        }
+
+        /* Historical Note Panel */
+        .historical-note {
+            background: linear-gradient(145deg, #1e1e2f 0%, #171722 100%);
+            border-left: 4px solid var(--warning);
+            padding: 2rem;
+            border-radius: 8px;
+            margin-top: 3rem;
+            margin-bottom: 2rem;
+            width: 100%;
+            max-width: 1200px;
+            box-sizing: border-box;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        
+        .historical-note::before {
+            content: 'TOP SECRET';
+            position: absolute;
+            top: -15px;
+            right: -20px;
+            font-size: 6rem;
+            font-weight: 800;
+            color: rgba(255, 255, 255, 0.02);
+            transform: rotate(-10deg);
+            pointer-events: none;
+        }
+        
+        .historical-note h3 {
+            color: var(--warning);
+            margin-top: 0;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            font-size: 1.4rem;
+            letter-spacing: 0.05em;
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+            background-color: #0d1117;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            overflow: hidden;
+            box-shadow: 0 0 15px rgba(0,0,0,0.5);
+        }
+
+        .data-table th, .data-table td {
+            padding: 1rem;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+            font-family: 'Fira Code', monospace;
+            font-size: 0.95rem;
+        }
+
+        .data-table th {
+            background-color: #161b22;
+            color: var(--warning);
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        .data-table tr:hover {
+            background-color: rgba(59, 130, 246, 0.1);
+        }
+        
+        /* Data Leak Animation */
+        @keyframes strobe {
+            0% { background-color: rgba(239, 68, 68, 0.2); border-color: var(--danger); box-shadow: 0 0 10px rgba(239, 68, 68, 0.5); }
+            50% { background-color: rgba(239, 68, 68, 0.05); border-color: rgba(239, 68, 68, 0.5); box-shadow: 0 0 0px transparent; }
+            100% { background-color: rgba(239, 68, 68, 0.2); border-color: var(--danger); box-shadow: 0 0 10px rgba(239, 68, 68, 0.5); }
+        }
+
+        .leak-alert {
+            padding: 1.5rem;
+            border-radius: 8px;
+            border: 2px solid var(--danger);
+            color: #fca5a5;
+            font-weight: 600;
+            text-align: center;
+            font-size: 1.2rem;
+            margin-bottom: 2rem;
+            animation: strobe 2s infinite;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            font-family: 'Fira Code', monospace;
+        }
+
+        .leak-alert span.title {
+            color: var(--danger);
+            font-size: 1.5rem;
+            font-weight: 800;
+            letter-spacing: 0.2em;
+            text-shadow: 0 0 10px rgba(239,68,68,0.5);
+        }
+        
+        .section-divider {
+            width: 100%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--border-color), transparent);
+            margin: 5rem 0 4rem 0;
+            max-width: 1200px;
+        }
+        
+        .mock-app-header {
+            background: #2563eb15;
+            border: 1px solid var(--accent);
+            padding: 1rem;
+            border-radius: 8px 8px 0 0;
+            color: var(--accent);
+            font-weight: 600;
+            text-align: center;
+            margin-bottom: -2rem; /* Pull form up into it */
+            position: relative;
+            z-index: 0;
+            padding-bottom: 3rem;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>SQLi Evaluation Lab</h1>
+        <p class="subtitle" style="margin-bottom: 2rem;">Architecture & Mitigation Demonstration</p>
+    </header>
+
+    <header style="margin-bottom: 1rem;">
+        <h2 style="margin:0; font-size: 2rem;">Phase 1: Authentication Bypass</h2>
+        <p class="subtitle" style="margin-top: 0.5rem;">Simulating Logic Flaws via Tautology (e.g. OR 1=1)</p>
+    </header>
+
+    <div class="container">
+        <!-- Vulnerable Login Panel -->
+        <div style="position: relative;">
+            <div class="mock-app-header">🔒 Admin Portal</div>
+            <div class="panel" style="position: relative; z-index: 1;">
+                <h2><span class="badge-vuln">⚠</span> Unprotected Login</h2>
+                <form action="/vulnerable-login" method="POST">
+                    <div class="form-group">
+                        <label for="vuln-username">Username Payload</label>
+                        <input type="text" id="vuln-username" name="username" placeholder="admin' OR 1=1 --" value="{% if is_vulnerable %}{{ submitted_username }}{% endif %}">
+                    </div>
+                    <div class="form-group">
+                        <label for="vuln-password">Password</label>
+                        <input type="password" id="vuln-password" name="password" placeholder="Any password">
+                    </div>
+                    <button type="submit" class="btn-vuln">Execute Vulnerable Login</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Secure Login Panel -->
+        <div style="position: relative;">
+            <div class="mock-app-header" style="border-color: var(--success); color: var(--success); background: #10b98115;">🔒 Admin Portal (Secure)</div>
+            <div class="panel" style="position: relative; z-index: 1;">
+                <h2><span class="badge-sec">🛡</span> Protected Login</h2>
+                <form action="/secure-login" method="POST">
+                    <div class="form-group">
+                        <label for="sec-username">Username Payload</label>
+                        <input type="text" id="sec-username" name="username" placeholder="admin' OR 1=1 --" value="{% if not is_vulnerable and submitted_username and not search_mode %}{{ submitted_username }}{% endif %}">
+                    </div>
+                    <div class="form-group">
+                        <label for="sec-password">Password</label>
+                        <input type="password" id="sec-password" name="password" placeholder="Any password">
+                    </div>
+                    <button type="submit" class="btn-sec">Execute Secure Login</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Section Divider -->
+    <div class="section-divider"></div>
+
+    <header style="margin-bottom: 1rem;">
+        <h1>Phase 2: Data Exfiltration</h1>
+        <p class="subtitle">Simulating Data Dumps via UNION-Based SQLi</p>
+    </header>
+
+    <div class="historical-note">
+        <h3>🏛 Historical Briefing: The 2015 TalkTalk Hack</h3>
+        <p>In October 2015, the UK telecom provider <strong>TalkTalk</strong> suffered a massive data breach affecting 157,000 customers. Attackers exploited an unprotected database search functionality using a technique called <strong>UNION-based SQL Injection</strong>. By injecting a UNION clause into the search bar, they commanded the database to stitch together legitimate search results with highly sensitive tables (including banking details), dumping it all directly onto the webpage HTML.</p>
+        <p style="margin-top: 1rem; padding-top: 1rem; border-top: 1px dashed rgba(255,255,255,0.1);">
+            <strong style="color: var(--accent);">Your Mission:</strong> Use the mock e-commerce search below to mimic this attack. A normal user searches for a product like <code>"Phone"</code>. As an attacker, bypass the intended query and dump the Social Security Numbers by passing:<br>
+            <code style="display: block; margin-top: 0.5rem; padding: 0.75rem; background: #000; border-radius: 4px; color: var(--success); font-family: 'Fira Code', monospace;">' UNION SELECT customer_name, ssn FROM sensitive_data --</code>
+        </p>
+    </div>
+
+    <div class="container">
+        <!-- Vulnerable Search Panel -->
+        <div style="position: relative;">
+            <div class="mock-app-header">🛒 E-Commerce: Find a Product</div>
+            <div class="panel" style="position: relative; z-index: 1;">
+                <h2><span class="badge-vuln">⚠</span> Unprotected Search Engine</h2>
+                <form action="/vulnerable-search" method="POST">
+                    <div class="form-group">
+                        <label for="vuln-search">Enter Search Term (Vulnerable endpoint)</label>
+                        <input type="text" id="vuln-search" name="search_term" placeholder="e.g. Phone, Laptop..." value="{% if is_vulnerable and search_mode %}{{ submitted_search }}{% endif %}">
+                    </div>
+                    <button type="submit" class="btn-vuln" style="margin-top: 1rem;">🔍 Search Catalog</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Secure Search Panel -->
+        <div style="position: relative;">
+            <div class="mock-app-header" style="border-color: var(--success); color: var(--success); background: #10b98115;">🛒 E-Commerce: Find a Product (Secure)</div>
+            <div class="panel" style="position: relative; z-index: 1;">
+                <h2><span class="badge-sec">🛡</span> Protected Search Engine</h2>
+                <form action="/secure-search" method="POST">
+                    <div class="form-group">
+                        <label for="sec-search">Enter Search Term (Parameterized endpoint)</label>
+                        <input type="text" id="sec-search" name="search_term" placeholder="e.g. Phone, Laptop..." value="{% if not is_vulnerable and search_mode %}{{ submitted_search }}{% endif %}">
+                    </div>
+                    <button type="submit" class="btn-sec" style="margin-top: 1rem;">🔍 Search Catalog</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Results Section -->
+    {% if query_executed %}
+    <div class="results">
+        <h3>Execution Results - {{ 'Unprotected Route' if is_vulnerable else 'Protected Route' }}</h3>
+        
+        {% if not search_mode %}
+            {% if login_success %}
+            <div class="status success">
+                ✓ Authentication Successful (Welcome, Admin!)
+            </div>
+            {% else %}
+            <div class="status error">
+                ✗ Authentication Failed (Invalid Credentials)
+            </div>
+            {% endif %}
+        {% endif %}
+
+        <h3>Query Executed Against DB</h3>
+        <div class="query-box">
+            <pre>{{ query_executed }}</pre>
+        </div>
+
+        {% if search_mode %}
+            <h3 style="margin-top: 2.5rem; color: #e2e8f0; font-size: 1.2rem; display: flex; align-items: center; gap: 0.5rem;">
+                <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L15 12l-5.25-5"></path></svg>
+                Rendered Webpage Output
+            </h3>
+            
+            {% if search_results %}
+                <!-- Check if the results contain a sensitive column like 'SSN' or 'CC_NUMBER' by looking at the keys of the first row -->
+                {% set leak_detected = false %}
+                {% for key in search_results[0].keys() %}
+                    {% if 'ssn' in key.lower() or 'cc_' in key.lower() or 'customer' in key.lower() %}
+                        {% set leak_detected = true %}
+                    {% endif %}
+                {% endfor %}
+
+                {% if leak_detected and is_vulnerable %}
+                    <div class="leak-alert">
+                        <span class="title">⚠ MASSIVE DATA LEAK DETECTED ⚠</span>
+                        <span>The unintended database records are being printed directly to the HTML view!</span>
+                    </div>
+                {% endif %}
+
+                <div style="background: var(--bg-color); padding: 1.5rem; border-radius: 8px; border: 1px solid var(--border-color);">
+                    <table class="data-table" style="margin-top: 0;">
+                        <thead>
+                            <tr>
+                                <!-- Dynamically generate headers based on the dumped data keys -->
+                                {% for key in search_results[0].keys() %}
+                                    <th {% if leak_detected %}style="color: var(--danger);"{% endif %}>{{ key | upper }}</th>
+                                {% endfor %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in search_results %}
+                                <tr>
+                                    {% for value in row.values() %}
+                                        <td {% if 'AAA-' in value|string or '-' in value|string and value|string|length > 10 %}style="color: var(--danger); font-weight: bold;"{% endif %}>{{ value }}</td>
+                                    {% endfor %}
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="status error" style="margin-top: 1rem;">
+                    No results found for your query. 
+                </div>
+            {% endif %}
+        {% endif %}
+
+        <div class="explanation">
+            {% if is_vulnerable %}
+                {% if search_mode %}
+                    <strong>Analysis:</strong> By breaking out of the primary `SELECT` statement and using `UNION`, the attacker executes a secondary query against `sensitive_data`. Because the application renders whatever columns come back from the DB, highly sensitive records are dumped directly onto the frontend HTML for the attacker to read.
+                {% else %}
+                    <strong>Analysis:</strong> The f-string concatenation parsed your literal input into the database command, altering the logic of the WHERE clause.
+                {% endif %} 
+            {% else %}
+                <strong>Analysis:</strong> The parameterized execution mechanism sent your payload strictly as data (not code). The database engine compiled the query plan independently, ensuring logical boundaries were respected.
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+</body>
+</html>
